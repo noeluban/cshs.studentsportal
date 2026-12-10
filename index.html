@@ -13,11 +13,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <style>
-  html,body{height:100%;margin:0;background:#0f6a3a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  #bar{position:fixed;left:0;right:0;top:0;z-index:5;background:#0f6a3a;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 6px) 12px 6px;display:flex;gap:10px;align-items:center;font-size:.82rem;min-height:30px}
-  #bar span{flex:1} #bar button{border:0;border-radius:99px;background:#fff;color:#0f6a3a;font-weight:800;padding:6px 14px;font-size:.8rem}
-  #app{position:fixed;left:0;right:0;bottom:0;top:0;width:100%;height:100%;border:0;background:#fff}
-  body.hasbar #app{top:calc(env(safe-area-inset-top,0px) + 42px);height:auto}
+  html{height:100%;background:#0f6a3a}
+  body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#0f6a3a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+  #bar{flex:none;z-index:5;background:#0f6a3a;color:#fff;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:.82rem;line-height:1.25}
+  #bar span{flex:1} #bar button{flex:none;border:0;border-radius:99px;background:#fff;color:#0f6a3a;font-weight:800;padding:8px 14px;font-size:.8rem}
+  #app{flex:1 1 auto;min-height:0;width:100%;border:0;background:#fff;display:block}
   #setup{position:fixed;inset:0;z-index:9;background:#f4faf7;color:#1c3a30;display:none;padding:28px;overflow:auto}
   #ring{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:20;display:none;background:#111827;color:#fff;border-radius:20px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
   #ring.alarm{background:#991b1b} #ring b{font-size:1.05rem} #ring .row{display:flex;gap:10px;margin-top:12px}
@@ -25,7 +25,7 @@
   #ring .ok{background:#16a34a;color:#fff} #ring .no{background:#dc2626;color:#fff}
 </style>
 </head>
-<body class="hasbar">
+<body>
 <div id="bar"><span id="status">Starting…</span><button id="enable" style="display:none">🔔 Turn on phone alerts</button></div>
 <iframe id="app" title="CSHS Portal" allow="geolocation *; microphone *; camera *; autoplay *; fullscreen *; clipboard-write *"></iframe>
 <div id="ring"><b id="ringTitle"></b><div id="ringBody" style="opacity:.85;margin-top:4px"></div><div class="row"><button class="ok" id="ringOk">Answer</button><button class="no" id="ringNo">Dismiss</button></div></div>
@@ -85,7 +85,10 @@
     try {
       if (!('Notification' in window) || !('serviceWorker' in navigator)) { status('This browser cannot show phone alerts.'); return; }
       if (isIOS && !standalone) { status('iPhone: tap Share → Add to Home Screen, then open the app from the home screen and turn alerts on there.'); return; }
-      if (!fbConfigured) { status('Alerts are not configured yet (see README_SETUP.md).'); return; }
+      if (!fbConfigured) {
+        var miss = []; if (!C.FIREBASE || /PASTE_/.test(C.FIREBASE.apiKey || 'PASTE_')) miss.push('the Firebase settings'); if (!C.VAPID_KEY || /PASTE_/.test(C.VAPID_KEY)) miss.push('the Web Push key');
+        status('Alerts need ' + miss.join(' and ') + ' in config.js (step 1 and 3 of README_SETUP.md). The portal itself works without them.'); return;
+      }
       var perm = await Notification.requestPermission();
       if (perm !== 'granted') { status('Alerts are blocked. Allow notifications for this app in your phone settings.'); return; }
       var reg = await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready;
@@ -93,7 +96,7 @@
       token = await firebase.messaging().getToken({ vapidKey: C.VAPID_KEY, serviceWorkerRegistration: reg });
       if (!token) throw new Error('no device token');
       try { localStorage.setItem('cshs_fcm', token); } catch (e) {}
-      $('enable').style.display = 'none'; status('Phone alerts are ON \u2713 \u2014 calls, messages and alarms will reach this phone.'); setTimeout(function () { document.body.classList.remove('hasbar'); $('bar').style.display = 'none'; }, 3500);
+      $('enable').style.display = 'none'; status('Phone alerts are ON \u2713 \u2014 calls, messages and alarms will reach this phone.'); setTimeout(function () { $('bar').style.display = 'none'; }, 3500);
       loadApp();
     } catch (e) { status('Could not turn on alerts: ' + (e && e.message || e)); }
   }
@@ -103,7 +106,7 @@
   if (!configured) { $('setup').style.display = 'block'; return; }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
   var granted = ('Notification' in window) && Notification.permission === 'granted';
-  if (granted && token) { status('Phone alerts are ON \u2713'); setTimeout(function () { document.body.classList.remove('hasbar'); $('bar').style.display = 'none'; }, 2500); loadApp(); }
+  if (granted && token) { status('Phone alerts are ON \u2713'); setTimeout(function () { $('bar').style.display = 'none'; }, 2500); loadApp(); }
   else if (granted && fbConfigured) { enableAlerts(); }
   else { status(isIOS && !standalone ? 'Add this page to your Home Screen to get call and alarm alerts.' : 'Turn on phone alerts to get calls, messages and alarms.'); $('enable').style.display = ''; loadApp(); }
 })();
